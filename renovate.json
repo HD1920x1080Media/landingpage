@@ -6,7 +6,9 @@
   ],
   "timezone": "Europe/Berlin",
   "schedule": ["at any time"],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
   "assignees": ["Sommer2019"],
