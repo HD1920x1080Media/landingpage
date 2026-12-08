@@ -10,7 +10,7 @@ version: "3.9"
 services:
   # ── PostgreSQL ────────────────────────────────────────────────────────────
   db:
-    image: supabase/postgres:17.12.0.002
+    image: supabase/postgres:17.12.0.006
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
@@ -28,7 +28,7 @@ services:
 
   # ── GoTrue (Auth) ─────────────────────────────────────────────────────────
   auth:
-    image: supabase/gotrue:v2.198.0
+    image: supabase/gotrue:v2.199.0
     restart: unless-stopped
     depends_on:
       db:
@@ -64,7 +64,7 @@ services:
 
   # ── Realtime ──────────────────────────────────────────────────────────────
   realtime:
-    image: supabase/realtime:v2.174.0
+    image: supabase/realtime:v2.188.0
     restart: unless-stopped
     depends_on:
       db:
@@ -88,7 +88,7 @@ services:
 
   # ── Storage ───────────────────────────────────────────────────────────────
   storage:
-    image: supabase/storage-api:v1.98.5
+    image: supabase/storage-api:v1.104.7
     restart: unless-stopped
     depends_on:
       db:
@@ -159,7 +159,7 @@ services:
 
   # ── Meta (pg-meta) ────────────────────────────────────────────────────────
   meta:
-    image: supabase/postgres-meta:v0.100.1
+    image: supabase/postgres-meta:v1.1.1
     restart: unless-stopped
     depends_on:
       db:
