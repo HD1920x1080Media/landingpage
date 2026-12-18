@@ -3,8 +3,8 @@
 Diese Anleitung beschreibt, wie du die **Kanalpunkte-Extension** als Twitch Panel
 Extension in deinem Kanal einbindest.
 
-> Der Bot läuft **lokal auf dem Streamer-PC** als selbst-gepackte EXE
-> (~40–60 MB RAM). Die EXE öffnet beim Start automatisch einen ngrok-Tunnel mit
+> Der Bot läuft **lokal auf dem Streamer-PC** als native Rust-EXE
+> (~4 MB groß, geringer RAM-Bedarf). Die EXE öffnet beim Start automatisch einen ngrok-Tunnel mit
 > einer **festen** Static-Domain — diese Domain trägst du einmalig in der
 > Twitch-Extension-Allowlist ein, danach passt der Streamer nichts mehr an.
 
@@ -19,8 +19,9 @@ Extension in deinem Kanal einbindest.
 | Twitch Developer Account | Für die Extension-Registrierung |
 
 Für die EXE-Nutzung selbst muss **nichts** installiert sein — alle Abhängigkeiten
-inkl. `ngrok.exe` sind im Release-ZIP enthalten. Bun + ngrok-CLI brauchst du nur
-für die lokale Dev-Variante (Schritt 5).
+inkl. `ngrok.exe` sind im Release-ZIP enthalten, die C-Runtime ist statisch
+eingebunden. Rust (`rustup`) + ngrok-CLI brauchst du nur für die lokale
+Dev-Variante (Schritt 5).
 
 ---
 
@@ -104,8 +105,8 @@ winget install --id Google.PlatformTools --exact
 ```
 
 Danach Handy per USB anstöpseln (USB-Debugging aktiviert) — die Bridge tappt bei
-jedem Reward mit Description `STD_ID_1` … `STD_ID_6` auf die in `controllMobile.ts`
-hinterlegten Koordinaten.
+jedem Reward mit Description `STD_ID_1` … `STD_ID_6` auf die in
+`src/helpers.rs` (`button_coords`) hinterlegten Koordinaten.
 
 ---
 
@@ -129,15 +130,40 @@ folgende Endpunkte bereit:
 
 ## 5. Lokal ohne EXE (Dev)
 
-Für lokale Entwicklung direkt mit Bun:
+Für lokale Entwicklung direkt mit Cargo ([rustup](https://rustup.rs) installieren):
 
 ```bash
 cd TwitchAddon
 cp .env.example .env
 # .env mit deinen Werten befüllen (inkl. NGROK_AUTHTOKEN/NGROK_DOMAIN)
-bun install
-bun run index.ts
+cargo run
 ```
+
+Die `.env` wird im Arbeitsverzeichnis und neben der EXE gesucht. Echte
+Umgebungsvariablen haben Vorrang vor der `.env`; in der Release-EXE eingebackene
+Werte haben Vorrang vor beidem.
+
+Checks vor einem Push (laufen auch in der Pipeline, auf Linux und Windows):
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+### Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| `src/main.rs` | Startablauf (Token-Refresh, Broadcaster-ID, Start aller Teile) |
+| `src/server.rs` | HTTP-API, statische Dateien, TTS-Proxy, JWT-Prüfung |
+| `src/bot.rs` | IRC (JOIN/PART), Punkte-Timer, Stream-Status-Polling |
+| `src/supabase.rs` | Supabase-REST-Client, Namensauflösung mit Cache |
+| `src/twitch.rs` | OAuth-Token (Refresh bei 401) und Helix-Aufrufe |
+| `src/mobile.rs` | Handy-Bridge über Supabase Realtime + ADB |
+| `src/tunnel.rs` | ngrok-Prozess mit Neustart-Backoff |
+| `src/secrets.rs` / `src/config.rs` | Eingebackene Secrets und `.env` |
+| `src/autostart.rs` | Windows-Autostart-Shortcut, `--uninstall` |
 
 Ohne `NGROK_AUTHTOKEN`/`NGROK_DOMAIN` läuft der Server nur unter
 `http://localhost:8081` — nützlich für interne Tests, aber die Twitch-Extension
