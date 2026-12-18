@@ -1,0 +1,4 @@
+# Statisch gelinkte C-Runtime: die EXE läuft ohne installiertes
+# "Microsoft Visual C++ Redistributable" auf jedem Windows-PC.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,6 +1,6 @@
-### Bun ###
-node_modules/
-bun.lockb
+### Rust ###
+/target/
+/dist/
 
 ### IDE ###
 .idea/
