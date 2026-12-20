@@ -1,0 +1,43 @@
+[package]
+name = "twitch-addon"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Kanalpunkte-Bot, Overlay-/Extension-Backend und ngrok-Tunnel für den Streamer-PC"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "twitch_addon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "TwitchAddon"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+dotenvy = "0.15.7"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+hmac = "0.13.0"
+mime_guess = "2.0.5"
+percent-encoding = "2.3.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "json", "stream", "form", "http2", "system-proxy", "charset"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "time", "sync", "process", "io-util", "fs"] }
+tokio-tungstenite = { version = "0.30.0", features = ["native-tls"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+url = "2.5.9"
+
+[dev-dependencies]
+tokio = { version = "1.54.2", features = ["test-util"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

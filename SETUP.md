@@ -401,7 +401,7 @@ Die GitHub Actions unter `.github/workflows/` laufen automatisch, sobald die Sec
 ## Anhang A – TwitchAddon (Kanalpunkte-Bot + Extension)
 
 Der TwitchAddon ist der Kanalpunkte-Bot und stellt die Twitch Panel Extension bereit.
-Er läuft **lokal auf dem Streamer-PC** als selbst-gepackte EXE (~40–60 MB RAM) und
+Er läuft **lokal auf dem Streamer-PC** als native Rust-EXE (~4 MB, wenig RAM) und
 öffnet beim Start automatisch einen ngrok-Tunnel mit fester Domain — kein Server,
 kein Hosting, keine manuelle Konfiguration.
 
@@ -418,7 +418,7 @@ kein Hosting, keine manuelle Konfiguration.
    **Capabilities → Allowlist for URLs Fetched by the Frontend** → `https://<NGROK_DOMAIN>`
 
 Das war's an Setup. Bei jedem Push auf `master` baut die Pipeline `TwitchAddon-Release.zip`
-mit `TwitchAddon.exe`, `ngrok.exe`, `.env` und `overlay.html` darin.
+mit `TwitchAddon.exe`, `ngrok.exe` und `overlay.html` darin (Secrets sind in die EXE eingebacken).
 
 ### Streamer-Nutzung
 
@@ -435,8 +435,7 @@ oder die EXE nicht läuft, zeigt die Extension automatisch eine Offline-Meldung 
 cd TwitchAddon
 cp .env.example .env
 # .env mit deinen Werten befüllen (inkl. NGROK_AUTHTOKEN/NGROK_DOMAIN)
-bun install
-bun run index.ts
+cargo run
 ```
 
 Ohne `NGROK_*`-Variablen läuft der Server nur unter `http://localhost:8081` —
@@ -551,7 +550,7 @@ Alternativ (oder zusätzlich) lassen sich klassische **Supabase-Webhooks** anleg
 | Streamplan leer | `streamplan.icsUrl` in `siteConfig.ts` prüfen; kalender.digital-URL muss öffentlich sein |
 | 404 bei direktem Aufruf von `/streamplan` etc. | GitHub Pages SPA-Fallback aktiv? `dist/404.html` muss existieren (wird automatisch erstellt) |
 | GitHub Pages zeigt alten Stand | Actions → Deploy to GitHub Pages → Re-run |
-| TwitchAddon startet nicht | `bun --version` prüfen; `.env` vollständig befüllt? |
+| TwitchAddon startet nicht | Konsolenausgabe prüfen (`[Main] Fehlende Umgebungsvariable: …`); lokal: `cargo --version` und `.env` vollständig befüllt? |
 | Extension zeigt "Streamer offline" obwohl der Streamer live ist | TwitchAddon.exe läuft? Logfenster der EXE prüfen — dort steht die ngrok-URL. Falls fehlend: `NGROK_AUTHTOKEN`/`NGROK_DOMAIN` in `.env` neben der EXE setzen. |
 | Extension lädt gar keine Daten | `NGROK_DOMAIN` muss in der Twitch-Extension-Allowlist (Capabilities → URLs Fetched by Frontend) eingetragen sein |
 | Twitch Refresh Token abgelaufen | `twitch-sync.yml` Workflow manuell ausführen oder neuen Token aus Schritt 6b generieren |

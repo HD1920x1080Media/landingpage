@@ -71,12 +71,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Setup Node & Bun
+      - name: Setup Node
         uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
-      - uses: oven-sh/setup-bun@v2
 
       - name: Landingpage Validierung
         run: |
@@ -84,12 +83,6 @@ jobs:
           npm run lint
           npx tsc -b
           npm run test
-
-      - name: TwitchAddon Validierung
-        working-directory: TwitchAddon
-        run: |
-          bun install
-          bun build index.ts --target=bun --outfile /tmp/twitch-smoke.js
 
       # --- Security Scans für Node.js/TypeScript ---
       - name: NPM Audit (Check for vulnerabilities)
@@ -109,16 +102,56 @@ jobs:
           name: security-reports
           path: reports/
 
+  # ─── 2b. TwitchAddon (Rust) Validierung ─────────────────────────────
+  # Läuft auch auf Windows, damit jeder Push beweist, dass die EXE baut und die
+  # Tests auf der Zielplattform grün sind.
+  validate-twitchaddon:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: TwitchAddon
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust-Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: TwitchAddon
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
   # ─── 3. TwitchAddon EXE Build & Release ─────────────────────────────
   release-twitchaddon:
-    needs: [validate, compute-version]
+    needs: [validate, validate-twitchaddon, compute-version]
     if: github.ref_name == 'main' || github.ref_name == 'master' || github.ref_name == 'dev'
     runs-on: windows-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
       - name: Setup Bun
+        # Nur noch für encode-secrets.js und den Setup-Assistenten (setup.exe).
         uses: oven-sh/setup-bun@v2
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Get Twitch OAuth Access Token
         id: get_oauth
@@ -136,14 +169,10 @@ jobs:
       - name: Build EXEs
         shell: pwsh
         run: |
-          # bun install muss VOR --compile laufen, sonst kennt der Build @supabase/supabase-js nicht.
-          Push-Location TwitchAddon
-          bun install --no-save
-          Pop-Location
-
           # Alle Secrets werden mit XOR+Base64 vor dem Build verschlüsselt, um sie in der EXE
-          # vor `strings` und Hex-Editoren zu schützen. Die Werte werden mit --define
-          # als __ENCODED_*-Variablen eingekackt; der Code dekodiert sie beim Start.
+          # vor `strings` und Hex-Editoren zu schützen. Die Werte werden als __ENCODED_*-
+          # Umgebungsvariablen an cargo übergeben und per option_env! eingebacken; der Code
+          # dekodiert sie beim Start (TwitchAddon/src/secrets.rs).
           $envNames = @(
             'SUPABASE_URL', 'SUPABASE_API_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
             'TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET', 'TWITCH_REFRESH_TOKEN',
@@ -151,18 +180,24 @@ jobs:
             'EXTENSION_SECRET',
             'NGROK_AUTHTOKEN', 'NGROK_DOMAIN'
           )
-          $defines = @()
           foreach ($name in $envNames) {
             $val = [Environment]::GetEnvironmentVariable($name)
-            if ($null -eq $val) { $val = '' }
-            # Verwende das Node.js-Script zum Verschlüsseln des Secret-Wertes.
-            $encoded = & bun run scripts/encode-secrets.js $val
-            # $encoded ist bereits JSON-quotiert (das Script gibt JSON aus)
-            $defines += '--define'
-            $defines += "process.env.__ENCODED_$name=$encoded"
+            # Leere Secrets werden nicht eingebacken (die EXE fällt dann auf .env zurück).
+            if ([string]::IsNullOrEmpty($val)) { continue }
+            # Das Script gibt den kodierten Wert als JSON-String aus.
+            $json = & bun run scripts/encode-secrets.js $val
+            if ($LASTEXITCODE -ne 0) { Write-Error "Kodieren von $name fehlgeschlagen"; exit 1 }
+            $encoded = $json | ConvertFrom-Json
+            [Environment]::SetEnvironmentVariable("__ENCODED_$name", $encoded, 'Process')
           }
 
-          & bun build --compile --target=bun-windows-x64 @defines TwitchAddon/index.ts --outfile TwitchAddon/dist/TwitchAddon.exe
+          # Im Crate-Verzeichnis bauen, damit .cargo/config.toml (statische C-Runtime) greift.
+          Push-Location TwitchAddon
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          New-Item -ItemType Directory -Force -Path TwitchAddon/dist | Out-Null
+          Copy-Item TwitchAddon/target/release/TwitchAddon.exe TwitchAddon/dist/TwitchAddon.exe -Force
 
           # Standalone-Setup-Assistent als EXE: konfiguriert das aktuelle Projekt-
           # verzeichnis (siteConfig.ts + .env) und kommt ohne Node-Toolchain aus.
@@ -172,7 +207,7 @@ jobs:
           $repoZipUrl = "https://github.com/$env:GITHUB_REPOSITORY/archive/$env:GITHUB_SHA.zip"
           $repoZipJson = $repoZipUrl | ConvertTo-Json -Compress
         env:
-          # Werte werden vom run-Block oben via --define in die EXE eingebacken (verschlüsselt).
+          # Werte werden vom run-Block oben kodiert und per option_env! in die EXE eingebacken.
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_API_KEY: ${{ secrets.SUPABASE_API_KEY }}
           TWITCH_CLIENT_ID: ${{ secrets.VITE_TWITCH_CLIENT_ID }}
@@ -221,7 +256,7 @@ jobs:
           }
 
       - name: Download ngrok
-        # Wird neben TwitchAddon.exe ins Release-ZIP gepackt; tunnel.ts spawnt sie
+        # Wird neben TwitchAddon.exe ins Release-ZIP gepackt; src/tunnel.rs startet sie
         # automatisch beim EXE-Start.
         shell: pwsh
         run: |
@@ -359,7 +394,7 @@ jobs:
         uses: actions/deploy-pages@v5
   # ─── 6. Benachrichtigung bei Fehlern ────────────────────────────────
   notify-failure:
-    needs: [compute-version, validate, release-twitchaddon, docker, deploy-pages]
+    needs: [compute-version, validate, validate-twitchaddon, release-twitchaddon, docker, deploy-pages]
     if: failure() # Wichtig: Triggert nur, wenn ein "needed" Job failed
     runs-on: ubuntu-latest
     steps:
