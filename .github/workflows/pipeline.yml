@@ -17,7 +17,11 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Auf Release-Branches laufende Pipelines nie abbrechen: sonst killt jeder
+  # schnell nachfolgende Merge (z. B. Renovate-Automerge) den laufenden
+  # Release-Build. Neuere Runs warten stattdessen; zwischenzeitlich
+  # eingereihte Runs ersetzt GitHub durch den jeweils neuesten.
+  cancel-in-progress: ${{ !contains(fromJSON('["main","master","dev"]'), github.ref_name) }}
 
 jobs:
   # ─── 1. Versionsberechnung ──────────────────────────────────────────
