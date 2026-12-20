@@ -44,5 +44,15 @@
       ],
       "enabled": false
     }
-  ]
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "description": "Erneuert package-lock.json wöchentlich komplett, damit auch transitive Pakete (z.B. qs über den Override) aktuell bleiben. Wird wie alle Updates nur bei grünen Checks automatisch gemergt.",
+    "schedule": [
+      "before 6am on monday"
+    ],
+    "automerge": true,
+    "automergeType": "pr",
+    "platformAutomerge": false
+  }
 }
