@@ -88,7 +88,7 @@ services:
 
   # ── Storage ───────────────────────────────────────────────────────────────
   storage:
-    image: supabase/storage-api:v1.112.8
+    image: supabase/storage-api:v1.112.18
     restart: unless-stopped
     depends_on:
       db:
@@ -159,7 +159,7 @@ services:
 
   # ── Meta (pg-meta) ────────────────────────────────────────────────────────
   meta:
-    image: supabase/postgres-meta:v1.1.1
+    image: supabase/postgres-meta:v1.1.2
     restart: unless-stopped
     depends_on:
       db:
