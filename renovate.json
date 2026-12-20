@@ -5,27 +5,44 @@
     "group:all"
   ],
   "timezone": "Europe/Berlin",
-  "schedule": ["at any time"],
+  "schedule": [
+    "at any time"
+  ],
   "dependencyDashboard": {
     "enabled": true
   },
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
-  "assignees": ["Sommer2019"],
-  "reviewers": ["Sommer2019"],
-  "postUpdateOptions": ["npmDedupe"],
+  "assignees": [
+    "Sommer2019"
+  ],
+  "reviewers": [
+    "Sommer2019"
+  ],
+  "postUpdateOptions": [
+    "npmDedupe"
+  ],
   "separateMajorMinor": false,
   "separateMultipleMajor": false,
   "separateMinorPatch": false,
   "packageRules": [
     {
       "description": "Alle Updates (inkl. Major) in einem PR bündeln und automatisch mergen, sobald alle Checks grün sind. platformAutomerge=false: Renovate prüft selbst, dass jeder Check erfolgreich ist, statt GitHub-Auto-Merge (das ohne Branch-Protection sofort mergen würde).",
-      "matchPackageNames": ["*"],
+      "matchPackageNames": [
+        "*"
+      ],
       "groupName": "all dependencies",
       "groupSlug": "all",
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false
+    },
+    {
+      "description": "Overrides nicht direkt aktualisieren: Renovate ruft npm dabei mit dem Paket als explizitem Argument auf, was npm mit EOVERRIDE ablehnt (Lockfile bleibt veraltet, npm ci bricht). Der Range im Override deckt neue Patches ohnehin ab.",
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "enabled": false
     }
   ]
 }
