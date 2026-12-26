@@ -64,7 +64,7 @@ services:
 
   # ── Realtime ──────────────────────────────────────────────────────────────
   realtime:
-    image: supabase/realtime:v2.193.3
+    image: supabase/realtime:v2.194.3
     restart: unless-stopped
     depends_on:
       db:
@@ -88,7 +88,7 @@ services:
 
   # ── Storage ───────────────────────────────────────────────────────────────
   storage:
-    image: supabase/storage-api:v1.112.23
+    image: supabase/storage-api:v1.112.28
     restart: unless-stopped
     depends_on:
       db:
